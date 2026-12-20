@@ -151,3 +151,4 @@ Testy korzystają z katalogu `../mango-remote`.
 
 Licencja: GPL-3.0-or-later (protokół na podstawie `testclient.py` z mango-remote). Wersja na macOS zawiera
 purego (Apache-2.0).
+# mango-bridge
