@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf dist; mkdir dist
 export CGO_ENABLED=0
+go mod download
 purego=$(go list -m -f '{{.Dir}}' github.com/ebitengine/purego)
 for t in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64; do
   os=${t%/*}; arch=${t#*/}; name=mango-bridge-${os/darwin/macos}-$arch; exe=mango-bridge
