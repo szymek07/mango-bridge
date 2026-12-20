@@ -21,6 +21,12 @@ WaveLogGate 2.
 Nie sprawdzone: prawdziwe radio, oryginalny SCU-LAN10, prawdziwy WaveLogGate, prawdziwy Windows z VB-CABLE
 i com0com, PipeWire.
 
+## Pobieranie
+
+Gotowe paczki dla wszystkich systemów są na stronie **Releases** repozytorium, razem z sumami `SHA256SUMS`.
+Nowe wydanie: `git tag v0.1.0 && git push origin v0.1.0`; GitHub Actions uruchamia testy, buduje paczki
+(`dist.sh`) i publikuje je.
+
 ## 1. Wirtualne urządzenia audio
 
 - **Linux:** `sudo apt install pulseaudio-utils` (także z PipeWire). Urządzenia tworzy i usuwa mostek.
@@ -151,4 +157,3 @@ Testy korzystają z katalogu `../mango-remote`.
 
 Licencja: GPL-3.0-or-later (protokół na podstawie `testclient.py` z mango-remote). Wersja na macOS zawiera
 purego (Apache-2.0).
-# mango-bridge
