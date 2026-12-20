@@ -1,7 +1,8 @@
 # mango-bridge
 
-Łączy programy na komputerze (WSJT-X, logger) z radiem za Mango z `mango-remote` albo za Yaesu SCU-LAN10:
-CAT po TCP lub przez wirtualny port szeregowy, dźwięk przez wirtualne urządzenia audio.
+Łączy programy na komputerze (WSJT-X, WaveLogGate, logger) z radiem za Mango z `mango-remote` albo za Yaesu
+SCU-LAN10: CAT po TCP lub przez wirtualny port szeregowy, port zgodny z rigctld (Hamlib) oraz dźwięk przez
+wirtualne urządzenia audio.
 Działa na Linuksie, macOS i Windows.
 
 ## Co jest sprawdzone
@@ -10,11 +11,15 @@ Bez radia: prawdziwy serwer `mango-remote`, symulowane FT-710, Hamlib 4.7.2 oraz
 
 | | CAT | Port szeregowy | Dźwięk (FT8 w obie strony) |
 |---|---|---|---|
-| Linux | tak | tak | tak (PulseAudio) |
+| Linux | tak, także port rigctld | tak | tak (PulseAudio) |
 | Windows | tak, pod Wine | tak, pod Wine | tak, pod Wine |
 | macOS | tylko kompilacja | tylko kompilacja | tylko kompilacja |
 
-Nie sprawdzone: prawdziwe radio, oryginalny SCU-LAN10, prawdziwy Windows z VB-CABLE i com0com, PipeWire.
+Port rigctld sprawdzony klientem Hamlib (`rigctl -m 2`) i poleceniami, które według kodu źródłowego wysyła
+WaveLogGate 2.
+
+Nie sprawdzone: prawdziwe radio, oryginalny SCU-LAN10, prawdziwy WaveLogGate, prawdziwy Windows z VB-CABLE
+i com0com, PipeWire.
 
 ## 1. Wirtualne urządzenia audio
 
@@ -138,7 +143,7 @@ Na Windows przy com0com mostek używa jednego końca pary (np. `COM20`), a progr
 go build .            # inny system: GOOS=windows GOARCH=amd64 go build .
 ./dist.sh             # paczki dla wszystkich systemów
 go test ./...
-test/e2e.py --server PATH/mango-remote --bridge ./mango-bridge   # CAT; potrzebne socat i rigctl
+test/e2e.py --server PATH/mango-remote --bridge ./mango-bridge   # CAT i rigctld; potrzebne socat i rigctl
 test/ft8.py --server PATH/mango-remote --bridge ./mango-bridge   # dźwięk; potrzebne ft8sim, jt9, pacat
 ```
 
@@ -146,4 +151,3 @@ Testy korzystają z katalogu `../mango-remote`.
 
 Licencja: GPL-3.0-or-later (protokół na podstawie `testclient.py` z mango-remote). Wersja na macOS zawiera
 purego (Apache-2.0).
-# mango-bridge

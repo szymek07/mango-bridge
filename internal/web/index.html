@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mango-bridge</title>
+<style>
+:root{color-scheme:light dark;--line:color-mix(in srgb,currentColor 18%,transparent);--dim:color-mix(in srgb,currentColor 62%,transparent);--ok:#2c9a56;--bad:#d2432f}
+body{font:15px/1.5 system-ui,sans-serif;max-width:46rem;margin:0 auto;padding:1.5rem 1rem}
+header{display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:.8rem}
+#freq{font-size:2rem;font-weight:600;font-variant-numeric:tabular-nums}
+#mode{font-size:1.1rem}
+#tx{margin-left:auto;font-weight:600}
+#tx.on{color:var(--bad)}
+h2{font-size:1rem;margin:1.6rem 0 .4rem}
+dl{display:grid;grid-template-columns:11rem 1fr;gap:.35rem 1rem;margin:0}
+dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+meter{width:min(16rem,60%);vertical-align:middle;margin-right:.6rem}
+button{font:inherit;font-weight:600;padding:.45rem 1rem;border:1px solid var(--bad);color:var(--bad);background:none;border-radius:6px;cursor:pointer}
+button:hover,button:focus-visible{background:var(--bad);color:#fff}
+pre{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:.6rem;margin:0}
+@media(max-width:30rem){dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:.5rem}}
+</style>
+<header><span id="freq">–</span><span id="mode"></span><span id="tx">Odbiór</span></header>
+<h2>Połączenie</h2>
+<dl><dt>Mango</dt><dd id="conn">–</dd><dt>Programy</dt><dd id="programs">–</dd><dt>Nadawanie</dt><dd id="allow">–</dd></dl>
+<h2>Dźwięk</h2>
+<dl id="audio">
+<dt>Wejście w programie</dt><dd id="input">–</dd><dt>Wyjście w programie</dt><dd id="output">–</dd>
+<dt>Poziom odbioru</dt><dd><meter id="rxm" min="-70" max="0" aria-label="Poziom odbioru"></meter><span id="rx"></span></dd>
+<dt>Poziom nadawania</dt><dd><meter id="txm" min="-70" max="0" aria-label="Poziom nadawania"></meter><span id="txl"></span></dd>
+<dt>Bufor odbioru</dt><dd id="buf">–</dd><dt>Zgubione pakiety</dt><dd id="lost">–</dd></dl>
+<p><button id="unkey">Wyłącz nadawanie</button></p>
+<h2>Dziennik</h2><pre id="log"></pre>
+<script>
+const $=i=>document.getElementById(i),set=(i,t,c='')=>{$(i).textContent=t;$(i).className=c}
+const modes={1:'LSB',2:'USB',3:'CW-U',4:'FM',5:'AM',6:'RTTY-L',7:'CW-L',8:'DATA-L',9:'RTTY-U',A:'DATA-FM',B:'FM-N',C:'DATA-U',D:'AM-N',E:'PSK',F:'DATA-FM-N'}
+const db=v=>v<=-98?'cisza':v.toFixed(0)+' dBFS'
+async function tick(){
+  try{
+    const s=await(await fetch('/state')).json(),c=s.cat,a=s.audio
+    const f=String(c.freq).padStart(7,'0')
+    $('freq').textContent=c.freq?f.slice(0,-6)+'.'+f.slice(-6,-3)+'.'+f.slice(-3)+' MHz':'–'
+    $('mode').textContent=modes[c.mode]||''
+    set('tx',c.keyed?'NADAJE: '+c.keyed:'Odbiór',c.keyed?'on':'')
+    set('conn',s.host+(c.connected?' – połączono':' – brak połączenia'),c.connected?'ok':'bad')
+    set('programs',c.programs.join(', ')||'żaden')
+    set('allow',c.allow_tx?'dozwolone':'zablokowane (włącza je --allow-tx)')
+    if(a){
+      set('input',a.rx_error||a.input,a.rx_error?'bad':'');set('output',a.tx_error||a.output,a.tx_error?'bad':'')
+      $('rxm').value=a.rx_level;$('rx').textContent=db(a.rx_level)
+      $('txm').value=a.tx_level;set('txl',db(a.tx_level)+(a.tx_clipped?' – za głośno':''),a.tx_clipped?'bad':'')
+      set('buf',a.buffer_ms.toFixed(0)+' ms, korekta zegara '+a.drift_ppm.toFixed(0)+' ppm')
+      set('lost',a.lost+', przerwy: '+a.underruns)
+    }else{set('input',s.audio_error||'wyłączony',s.audio_error?'bad':'');for(const i of['output','rx','txl','buf','lost'])set(i,'–')}
+    const l=$('log'),end=l.scrollTop+l.clientHeight>l.scrollHeight-20,t=s.log.join('\n')
+    if(l.textContent!==t){l.textContent=t;if(end)l.scrollTop=l.scrollHeight}
+  }catch{set('conn','mostek nie działa','bad');set('tx','?')}
+  setTimeout(tick,500)
+}
+$('unkey').onclick=()=>fetch('/unkey',{method:'POST',headers:{'X-Mango-Bridge':'1'}})
+tick()
+</script>
+</html>
