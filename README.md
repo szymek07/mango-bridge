@@ -24,8 +24,6 @@ i com0com, PipeWire.
 ## Pobieranie
 
 Gotowe paczki dla wszystkich systemów są na stronie **Releases** repozytorium, razem z sumami `SHA256SUMS`.
-Nowe wydanie: `git tag v0.1.0 && git push origin v0.1.0`; GitHub Actions uruchamia testy, buduje paczki
-(`dist.sh`) i publikuje je.
 
 ## 1. Wirtualne urządzenia audio
 
@@ -154,6 +152,29 @@ test/ft8.py --server PATH/mango-remote --bridge ./mango-bridge   # dźwięk; pot
 ```
 
 Testy korzystają z katalogu `../mango-remote`.
+
+## Wydania
+
+Wydanie robi GitHub Actions (`.github/workflows/release.yml`) po wypchnięciu tagu zaczynającego się od `v`:
+sprawdza kod dla trzech systemów, uruchamia testy, buduje paczki przez `dist.sh` i publikuje je w Releases.
+
+```sh
+git push                    # najpierw zmiany na main
+git tag v0.1.1              # kolejny numer wersji
+git push origin v0.1.1
+```
+
+Postęp widać w zakładce **Actions**. Gdy przebieg nie ruszył, tag można wypchnąć jeszcze raz:
+
+```sh
+git push origin :v0.1.1     # usuwa tag na GitHubie
+git push origin v0.1.1
+```
+
+Jeśli przebieg się nie udał, a Release już powstał, usuń go na GitHubie, zanim wypchniesz tag ponownie.
+
+Do `git push` GitHub nie przyjmuje hasła do konta, tylko token (Settings → Developer settings → Personal access
+tokens). Token „fine-grained” potrzebuje uprawnień **Contents** i **Workflows**: Read and write.
 
 Licencja: GPL-3.0-or-later (protokół na podstawie `testclient.py` z mango-remote). Wersja na macOS zawiera
 purego (Apache-2.0).
