@@ -16,7 +16,7 @@ a = ap.parse_args()
 here = os.path.dirname(os.path.abspath(__file__))
 sim = os.path.join(here, 'sim.py')
 d = tempfile.mkdtemp(prefix='mango-bridge-')
-BASE, CAT, RIG, WEB = 52000, 45320, 45340, 45800
+BASE, CAT, WEB = 52000, 45320, 45800
 procs, failed = {}, []
 
 
@@ -80,21 +80,8 @@ def server(*extra):
 
 def bridge(*extra):
     start('bridge', a.bridge, '--host', '127.0.0.1', '--port', str(BASE), '--credentials', f'{d}/cred',
-          '--cat-listen', f'127.0.0.1:{CAT}', '--rigctld-listen', f'127.0.0.1:{RIG}', '--web', f'127.0.0.1:{WEB}',
+          '--cat-listen', f'127.0.0.1:{CAT}', '--web', f'127.0.0.1:{WEB}',
           '--no-audio', *extra)
-
-
-def rig(cmd):
-    """One command on the rigctld port, on a connection of its own as WaveLogGate does."""
-    s = socket.create_connection(('127.0.0.1', RIG)); s.settimeout(3)
-    s.sendall(cmd.encode() + b'\n'); s.shutdown(socket.SHUT_WR); r = b''
-    try:
-        while (x := s.recv(4096)):
-            r += x
-    except TimeoutError:
-        pass
-    s.close()
-    return r.decode()
 
 
 def connected(n):
@@ -139,22 +126,9 @@ try:
     wait(f'the serial port can be opened again ({out[-60:]!r})', lambda: out == '7074000')
     out = rigctl('T', '1', 't', 'T', '0', 't')
     wait(f'Hamlib keys and unkeys ({out[-60:]!r})', lambda: out.split() == ['1', '0'])
-    # the rigctld port, as WaveLogGate polls it, and Hamlib's network backend
-    got = [rig(c) for c in ('F 14074000', 'M FT8 -1', 'f', 'm', 'u SATMODE', 's', 'l RFPOWER', '\\power2mW 0.1 14074000 PKTUSB')]
-    wait(f'rigctld port: QSY and a WaveLogGate poll ({got!r})', lambda: got == ['RPRT 0\n', 'RPRT 0\n', '14074000\n',
-         'PKTUSB\n3000\n', '0\n', '0\nVFOA\n', '0.100000\n', '10000\n'] and 'MD0C;' in radio())
-    p2 = subprocess.run([a.rigctl, '-m', '2', '-r', f'127.0.0.1:{RIG}', 'F', '7074000', 'f', 'm'], capture_output=True, text=True, timeout=60)
-    out = (p2.stdout + p2.stderr).strip()
-    wait(f'Hamlib NET rigctl on the rigctld port ({out[-80:]!r})', lambda: out.split() == ['7074000', 'PKTUSB', '3000'])
-    n = len(radio())
-    p2 = subprocess.run([a.rigctl, '-m', '2', '-r', f'127.0.0.1:{RIG}', 'T', '1'], capture_output=True, text=True, timeout=60)
-    got = rig('T 1')
-    wait(f'rigctld port never keys, even with --allow-tx ({got!r})', lambda: got == 'RPRT -11\n' and 'TX1;' not in radio()[n:])
     p = Prog(); n = len(radio())
     p.s.sendall(b'TX1;')
     wait('PTT on', lambda: 'TX1;' in radio()[n:])
-    got = rig('F 7000000')
-    wait(f'no QSY from the rigctld port while transmitting ({got!r})', lambda: got == 'RPRT -9\n' and 'FA007000000;' not in radio()[n:])
     p.s.close()
     wait('program gone while keyed: TX0;', lambda: 'TX0;' in radio()[n:][radio()[n:].index('TX1;'):], 1.5)
 

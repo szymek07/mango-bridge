@@ -1,3 +1,4 @@
 mango-bridge
 mango-bridge.exe
 dist/
+__pycache__/

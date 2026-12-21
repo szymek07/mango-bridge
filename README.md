@@ -1,8 +1,8 @@
 # mango-bridge
 
-Łączy programy na komputerze (WSJT-X, WaveLogGate, logger) z radiem za Mango z `mango-remote` albo za Yaesu
-SCU-LAN10: CAT po TCP lub przez wirtualny port szeregowy, port zgodny z rigctld (Hamlib) oraz dźwięk przez
-wirtualne urządzenia audio.
+Łączy programy na komputerze (WSJT-X, logger) z radiem za Mango z `mango-remote` albo za Yaesu
+SCU-LAN10: CAT po TCP lub przez wirtualny port szeregowy oraz dźwięk przez wirtualne urządzenia audio.
+WaveLogGate łączy się bezpośrednio z portem rigctld w `mango-remote` (niżej).
 Działa na Linuksie, macOS i Windows.
 
 ## Co jest sprawdzone
@@ -11,14 +11,11 @@ Bez radia: prawdziwy serwer `mango-remote`, symulowane FT-710, Hamlib 4.7.2 oraz
 
 | | CAT | Port szeregowy | Dźwięk (FT8 w obie strony) |
 |---|---|---|---|
-| Linux | tak, także port rigctld | tak | tak (PulseAudio) |
+| Linux | tak | tak | tak (PulseAudio) |
 | Windows | tak, pod Wine | tak, pod Wine | tak, pod Wine |
 | macOS | tylko kompilacja | tylko kompilacja | tylko kompilacja |
 
-Port rigctld sprawdzony klientem Hamlib (`rigctl -m 2`) i poleceniami, które według kodu źródłowego wysyła
-WaveLogGate 2.
-
-Nie sprawdzone: prawdziwe radio, oryginalny SCU-LAN10, prawdziwy WaveLogGate, prawdziwy Windows z VB-CABLE
+Nie sprawdzone: prawdziwe radio, oryginalny SCU-LAN10, prawdziwy Windows z VB-CABLE
 i com0com, PipeWire.
 
 ## Pobieranie
@@ -69,16 +66,10 @@ rigctl”: na tym porcie jest surowy CAT. Uruchom mostek przed WSJT-X.
 
 ## WaveLogGate i inne programy wymagające rigctld
 
-Mostek udaje też rigctld z Hamlib, na porcie `127.0.0.1:4534`. W WaveLogGate wybierz **Hamlib**
-(nie Internal), host `127.0.0.1`, port `4534`. Osobny rigctld nie jest potrzebny.
-
-Ten port czyta i ustawia częstotliwość, tryb i split (także QSY z Wavelog), ale **nigdy nie nadaje**:
-PTT, strojenie i zmiana mocy dostają błąd. Podczas nadawania (np. FT8 z WSJT-X) zmiana częstotliwości z tego
-portu jest odrzucana. Tryby cyfrowe z QSY (FT8, FT4, DIGI itp.) stają się DATA-U, a SSB to LSB poniżej 10 MHz
-i USB powyżej.
-
-Programy z ustawieniem „Hamlib NET rigctl” też mogą się tu łączyć, ale nie dostaną PTT; WSJT-X ustawiaj
-jak w punkcie 4.
+Mostek nie udaje rigctld. Port rigctld ma sam `mango-remote` na routerze (domyślnie 4532, w Ustawieniach
+strony radia). W WaveLogGate wybierz **Hamlib** (nie Internal), jako host adres Mango, port `4532`. WaveLogGate
+działa wtedy niezależnie od mostka i od tego, kto zajmuje jedyną sesję SCU-LAN10. Dwa mostki naraz przejmowałyby
+sobie tę sesję. Port ten nigdy nie nadaje. Opis: README `mango-remote`, rozdział „Logging programs (rigctld port)”.
 
 ## macOS: pierwsze uruchomienie
 
@@ -116,7 +107,6 @@ służy beacon w mango-remote.
 |---|---|---|
 | `--host`, `--port` | `SCU_HOST`, 50000 | adres i port sterowania; CAT i audio są na dwóch następnych |
 | `--cat-listen` | `127.0.0.1:4532` | CAT dla programów; bez hasła, więc nie wystawiaj do sieci |
-| `--rigctld-listen` | `127.0.0.1:4534` | rigctld dla WaveLogGate itp., bez nadawania; puste wyłącza |
 | `--cat-serial` | | dodatkowo port szeregowy: link (`~/.mango-cat`) albo koniec pary com0com (`COM20`) |
 | `--baud` | 115200 | CAT-1 RATE radia (FTDX10/101: 38400); mango-remote używa własnego ustawienia |
 | `--allow-tx`, `--max-tx` | wyłączone, `90s` | nadawanie i jego najdłuższy czas |
@@ -153,7 +143,7 @@ Na Windows przy com0com mostek używa jednego końca pary (np. `COM20`), a progr
 go build .            # inny system: GOOS=windows GOARCH=amd64 go build .
 ./dist.sh             # paczki dla wszystkich systemów
 go test ./...
-test/e2e.py --server PATH/mango-remote --bridge ./mango-bridge   # CAT i rigctld; potrzebne socat i rigctl
+test/e2e.py --server PATH/mango-remote --bridge ./mango-bridge   # CAT; potrzebne socat i rigctl
 test/takeover.py --server PATH/mango-remote --bridge ./mango-bridge   # dwa mostki naraz; ok. 2 min
 test/ft8.py --server PATH/mango-remote --bridge ./mango-bridge   # dźwięk; potrzebne ft8sim, jt9, pacat
 ```

@@ -98,7 +98,8 @@ func run() error {
 	creds := flag.String("credentials", filepath.Join(home, ".config", "mango-remote", "credentials"), "file with the user on line 1 and the password on line 2")
 	baud := flag.Int("baud", 115200, "CAT-1 RATE of the radio: FT-710 115200, FTDX10/FTDX101 38400 (mango-remote uses its own setting)")
 	listen := flag.String("cat-listen", "127.0.0.1:4532", "where programs find raw CAT over TCP")
-	rigctld := flag.String("rigctld-listen", "127.0.0.1:4534", "where programs such as WaveLogGate find a rigctld (Hamlib NET rigctl) that never transmits; empty = off")
+	// removed in 0.2.0: kept so an old config file or command line still starts
+	oldRigctld := flag.String("rigctld-listen", "", "removed: mango-remote has its own rigctld port (4532); ignored")
 	allowTX := flag.Bool("allow-tx", false, "let programs key the radio")
 	maxTX := flag.Duration("max-tx", 90*time.Second, "longest transmission")
 	serial := flag.String("cat-serial", "", "also a serial port for programs: Linux, macOS: link to make, such as ~/.mango-cat; Windows: one end of a com0com pair, such as COM20")
@@ -151,6 +152,9 @@ func run() error {
 	}
 	lines := &web.Log{}
 	log.SetOutput(io.MultiWriter(os.Stderr, lines))
+	if *oldRigctld != "" {
+		log.Printf("rigctld-listen is ignored: the bridge has no rigctld port any more; point WaveLogGate at mango-remote's (the router, port 4532)")
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	log.Printf("CAT for programs on %s, %s", l.Addr(), map[bool]string{true: "TRANSMITTING ALLOWED", false: "receive only"}[*allowTX])
@@ -190,21 +194,6 @@ func run() error {
 				log.Printf("serial port %s: %v", path, err)
 			}
 		})
-	}
-	if *rigctld != "" {
-		if rl, err := net.Listen("tcp", *rigctld); err != nil {
-			log.Printf("no rigctld port: %v", err)
-		} else {
-			if a, ok := rl.Addr().(*net.TCPAddr); ok && !a.IP.IsLoopback() {
-				log.Printf("WARNING: %s is open to the network and has no password", rl.Addr())
-			}
-			log.Printf("rigctld (Hamlib NET rigctl, no transmitting) on %s", rl.Addr())
-			wg.Go(func() {
-				if err := cat.ServeRigctld(ctx, rl, b, *verbose); err != nil {
-					log.Printf("rigctld port: %v", err)
-				}
-			})
-		}
 	}
 	if *page != "" {
 		if wl, err := net.Listen("tcp", *page); err != nil {

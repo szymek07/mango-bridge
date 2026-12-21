@@ -68,7 +68,7 @@ def relay():
 def bridge(name):
     port = BASE if name == 'a' else RELAY
     start(name, a.bridge, '--host', '127.0.0.1', '--port', str(port), '--credentials', f'{d}/cred', '--no-audio',
-          '--cat-listen', f'127.0.0.1:{45330 + WEB[name] % 10}', '--rigctld-listen', '', '--web', f'127.0.0.1:{WEB[name]}')
+          '--cat-listen', f'127.0.0.1:{45330 + WEB[name] % 10}', '--web', f'127.0.0.1:{WEB[name]}')
 
 
 def page(name, path=None):

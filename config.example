@@ -5,8 +5,6 @@ host=192.168.73.1
 #allow-tx=true
 # dodatkowy port szeregowy (Linux, macOS: link; Windows: jeden koniec pary com0com):
 #cat-serial=~/.mango-cat
-# port rigctld dla WaveLogGate (puste wyłącza):
-#rigctld-listen=127.0.0.1:4534
 # poziomy w dB:
 #rx-gain=0
 #tx-gain=0
