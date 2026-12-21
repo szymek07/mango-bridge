@@ -40,7 +40,8 @@ func (l *Log) last() []string {
 }
 
 // Serve runs the page on l until ctx ends. state is sent as JSON.
-func Serve(ctx context.Context, l net.Listener, state func() map[string]any, lines *Log, unkey func()) {
+// unkey and reconnect are the page's two buttons.
+func Serve(ctx context.Context, l net.Listener, state func() map[string]any, lines *Log, unkey, reconnect func()) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -53,14 +54,16 @@ func Serve(ctx context.Context, l net.Listener, state func() map[string]any, lin
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(s)
 	})
-	mux.HandleFunc("POST /unkey", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Mango-Bridge") == "" { // other web sites cannot send this
-			http.Error(w, "header missing", http.StatusForbidden)
-			return
-		}
-		unkey()
-		w.WriteHeader(http.StatusNoContent)
-	})
+	for path, f := range map[string]func(){"/unkey": unkey, "/reconnect": reconnect} {
+		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("X-Mango-Bridge") == "" { // other web sites cannot send this
+				http.Error(w, "header missing", http.StatusForbidden)
+				return
+			}
+			f()
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
 	srv := &http.Server{Handler: local(l, mux), ReadHeaderTimeout: 5 * time.Second}
 	stop := context.AfterFunc(ctx, func() { srv.Close() })
 	defer stop()

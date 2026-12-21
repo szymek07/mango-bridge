@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -24,6 +25,11 @@ const (
 
 // ErrLogin means that the login was not answered. The unit does not say why.
 var ErrLogin = errors.New("no answer to the login: wrong address, user or password, or the unit is off")
+
+// ErrTakenOver means that the unit closed its ports to this client, as the
+// SCU-LAN10 does when another client logs in, and as a restarting
+// mango-remote does. mango-remote that another client took goes silent.
+var ErrTakenOver = errors.New("the unit closed its ports to this client (another client took over, or it restarted)")
 
 // Config describes the unit to connect to.
 type Config struct {
@@ -46,6 +52,7 @@ type Session struct {
 	catID   uint16
 	txSeq   uint16 // SendAudio only
 	audio   bool
+	refused atomic.Bool // the unit answered with "port unreachable"
 }
 
 type packet struct {
@@ -89,6 +96,9 @@ func (s *Session) read(port int, c *net.UDPConn) {
 			return
 		}
 		if err != nil { // such as ICMP port unreachable: the timeouts decide
+			if errors.Is(err, syscall.ECONNREFUSED) {
+				s.refused.Store(true)
+			}
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
@@ -261,6 +271,9 @@ func (s *Session) Run(ctx context.Context, reply func(string), audio func(uint16
 			return nil
 		case <-tick.C:
 			if time.Since(last) > deadAfter {
+				if s.refused.Load() {
+					return ErrTakenOver
+				}
 				return fmt.Errorf("nothing received for %.0f s (network, unit, or another client took over)", deadAfter.Seconds())
 			}
 			s.request(portCtrl, devCtrl, midHealth, nil)
@@ -270,6 +283,7 @@ func (s *Session) Run(ctx context.Context, reply func(string), audio func(uint16
 			}
 		case p := <-s.rx:
 			last = time.Now()
+			s.refused.Store(false)
 			if p.port == portAudio && p.mid == midData|midAck && audio != nil {
 				seq, pcm, err := parseAudio(p.payload)
 				if err == nil {

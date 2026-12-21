@@ -5,7 +5,7 @@
 Needs socat and Hamlib's rigctl. Usage:
   e2e.py --server PATH/mango-remote --bridge PATH/mango-bridge [--socat S] [--rigctl R]
 """
-import argparse, os, re, socket, subprocess, sys, tempfile, time
+import argparse, os, re, socket, subprocess, sys, tempfile, time, urllib.request
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--server', required=True)
@@ -16,7 +16,7 @@ a = ap.parse_args()
 here = os.path.dirname(os.path.abspath(__file__))
 sim = os.path.join(here, 'sim.py')
 d = tempfile.mkdtemp(prefix='mango-bridge-')
-BASE, CAT, RIG = 52000, 45320, 45340
+BASE, CAT, RIG, WEB = 52000, 45320, 45340, 45800
 procs, failed = {}, []
 
 
@@ -80,7 +80,8 @@ def server(*extra):
 
 def bridge(*extra):
     start('bridge', a.bridge, '--host', '127.0.0.1', '--port', str(BASE), '--credentials', f'{d}/cred',
-          '--cat-listen', f'127.0.0.1:{CAT}', '--rigctld-listen', f'127.0.0.1:{RIG}', '--web', '', '--no-audio', *extra)
+          '--cat-listen', f'127.0.0.1:{CAT}', '--rigctld-listen', f'127.0.0.1:{RIG}', '--web', f'127.0.0.1:{WEB}',
+          '--no-audio', *extra)
 
 
 def rig(cmd):
@@ -175,7 +176,11 @@ try:
     wait('the program goes on without reconnecting', lambda: p.ask('FA;').startswith('FA'))
 
     stop('server'); server()                         # the server refuses to transmit
-    wait('reconnects to the receive-only server', connected(3), 40)
+    wait('lost twice within 10 min: waits instead of reconnecting', lambda: 'session lost again' in text('bridge'), 15)
+    time.sleep(3)
+    wait('still waiting', lambda: text('bridge').count('connected to 127.0.0.1') == 2, 1)
+    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{WEB}/reconnect', method='POST', headers={'X-Mango-Bridge': '1'}))
+    wait('"connect now" reconnects to the receive-only server', connected(3), 15)
     n = len(radio()); p.ask('TX1;')
     wait('refusal by the server is noticed', lambda: 'does not transmit' in text('bridge'))
     wait('and nothing was keyed', lambda: 'TX1;' not in radio()[n:])

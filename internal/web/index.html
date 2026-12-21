@@ -18,12 +18,14 @@ dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
 meter{width:min(16rem,60%);vertical-align:middle;margin-right:.6rem}
 button{font:inherit;font-weight:600;padding:.45rem 1rem;border:1px solid var(--bad);color:var(--bad);background:none;border-radius:6px;cursor:pointer}
 button:hover,button:focus-visible{background:var(--bad);color:#fff}
+button.go{border-color:var(--ok);color:var(--ok);margin-left:.6rem}button.go:hover,button.go:focus-visible{background:var(--ok);color:#fff}
+[hidden]{display:none!important}
 pre{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:.6rem;margin:0}
 @media(max-width:30rem){dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:.5rem}}
 </style>
 <header><span id="freq">–</span><span id="mode"></span><span id="tx">Odbiór</span></header>
 <h2>Połączenie</h2>
-<dl><dt>Mango</dt><dd id="conn">–</dd><dt>Programy</dt><dd id="programs">–</dd><dt>Nadawanie</dt><dd id="allow">–</dd></dl>
+<dl><dt>Mango</dt><dd><span id="conn">–</span><button id="reconnect" class="go" hidden>Połącz teraz</button></dd><dt>Programy</dt><dd id="programs">–</dd><dt>Nadawanie</dt><dd id="allow">–</dd></dl>
 <h2>Dźwięk</h2>
 <dl id="audio">
 <dt>Wejście w programie</dt><dd id="input">–</dd><dt>Wyjście w programie</dt><dd id="output">–</dd>
@@ -43,7 +45,10 @@ async function tick(){
     $('freq').textContent=c.freq?f.slice(0,-6)+'.'+f.slice(-6,-3)+'.'+f.slice(-3)+' MHz':'–'
     $('mode').textContent=modes[c.mode]||''
     set('tx',c.keyed?'NADAJE: '+c.keyed:'Odbiór',c.keyed?'on':'')
-    set('conn',s.host+(c.connected?' – połączono':' – brak połączenia'),c.connected?'ok':'bad')
+    const k=s.link||{},left=k.seconds_left!=null?' (za '+(k.seconds_left>=60?Math.ceil(k.seconds_left/60)+' min':k.seconds_left+' s')+')':''
+    const st={connected:'połączono',connecting:'łączenie…',waiting:'czeka'+left,stopped:'nie łączy się sam'}[k.state]||(c.connected?'połączono':'brak połączenia')
+    set('conn',s.host+' – '+st+(k.reason&&k.state!=='connected'?': '+k.reason:''),k.state==='connected'?'ok':'bad')
+    $('reconnect').hidden=!(k.state==='waiting'||k.state==='stopped')
     set('programs',c.programs.join(', ')||'żaden')
     set('allow',c.allow_tx?'dozwolone':'zablokowane (włącza je --allow-tx)')
     if(a){
@@ -58,6 +63,7 @@ async function tick(){
   }catch{set('conn','mostek nie działa','bad');set('tx','?')}
   setTimeout(tick,500)
 }
+$('reconnect').onclick=()=>fetch('/reconnect',{method:'POST',headers:{'X-Mango-Bridge':'1'}})
 $('unkey').onclick=()=>fetch('/unkey',{method:'POST',headers:{'X-Mango-Bridge':'1'}})
 tick()
 </script>

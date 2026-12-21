@@ -49,7 +49,8 @@ Zamknij POTACAT i inne programy połączone z Mango, bo mostek przejmie ich sesj
 mango-bridge --host ADRES_MANGO
 ```
 
-Strona statusu: <http://127.0.0.1:4580/> (częstotliwość, poziomy, dziennik, wyłączenie nadawania).
+Strona statusu: <http://127.0.0.1:4580/> (częstotliwość, poziomy, dziennik, wyłączenie nadawania,
+„Połącz teraz”, gdy mostek czeka po utracie sesji).
 Opcje można zapisać na stałe w pliku, wzór: `config.example`.
 
 ## 4. WSJT-X
@@ -139,6 +140,11 @@ Na Windows przy com0com mostek używa jednego końca pary (np. `COM20`), a progr
   na porcie COM widać tylko wtedy, gdy ustawia on linię DTR; inaczej działa limit czasu.
 - Zgubione pakiety są zastępowane ciszą, żeby czas się zgadzał, a różnicę zegarów radia i komputera mostek
   wyrównuje (najwyżej 300 ppm, czyli poniżej 0,5 Hz przy 1500 Hz).
+- Mango obsługuje jednego klienta naraz, a nowe logowanie zabiera mu sesję. Żeby dwa mostki (albo mostek
+  i POTACAT) nie wypychały się co minutę, mostek po utracie sesji łączy się po 2 s, po drugiej utracie w ciągu
+  10 minut czeka 2 minuty, a po trzeciej przestaje się łączyć sam. Wtedy zamknij drugi program i kliknij
+  **Połącz teraz** na stronie statusu albo uruchom mostek ponownie. Tak samo liczą się restarty mango-remote
+  i przerwy w sieci, bo z zewnątrz wyglądają tak samo.
 - Binarne odpowiedzi CAT (np. lista pamięci `E8;`) nie są obsługiwane.
 
 ## Budowanie i testy
@@ -148,6 +154,7 @@ go build .            # inny system: GOOS=windows GOARCH=amd64 go build .
 ./dist.sh             # paczki dla wszystkich systemów
 go test ./...
 test/e2e.py --server PATH/mango-remote --bridge ./mango-bridge   # CAT i rigctld; potrzebne socat i rigctl
+test/takeover.py --server PATH/mango-remote --bridge ./mango-bridge   # dwa mostki naraz; ok. 2 min
 test/ft8.py --server PATH/mango-remote --bridge ./mango-bridge   # dźwięk; potrzebne ft8sim, jt9, pacat
 ```
 

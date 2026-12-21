@@ -49,49 +49,6 @@ func credentials(path string) (user, password string, err error) {
 	return strings.TrimSpace(lines[0]), lines[1], nil
 }
 
-// connect keeps a session open. The pause between attempts grows, so that two
-// clients do not take the unit from each other every few seconds.
-func connect(ctx context.Context, cfg scu.Config, b *cat.Broker, e *audio.Engine) {
-	const first, longest = 2 * time.Second, time.Minute
-	pause := first
-	for ctx.Err() == nil {
-		s, err := scu.Dial(ctx, cfg)
-		if err == nil {
-			log.Printf("connected to %s:%d", cfg.Host, cfg.Port)
-			start := time.Now()
-			b.Connected(s.SendCAT)
-			if e != nil {
-				e.Connected(s.SendAudio)
-				err = s.Run(ctx, b.Reply, e.Receive)
-			} else {
-				err = s.Run(ctx, b.Reply, nil)
-			}
-			if ctx.Err() != nil {
-				<-b.Done() // it may still have to send TX0;
-				s.Close()
-				return
-			}
-			b.Disconnected()
-			if e != nil {
-				e.Connected(nil)
-			}
-			s.Close()
-			if time.Since(start) > longest {
-				pause = first
-			}
-		}
-		if ctx.Err() != nil {
-			return
-		}
-		log.Printf("not connected: %v; next attempt in %.0f s", err, pause.Seconds())
-		select {
-		case <-time.After(pause):
-		case <-ctx.Done():
-		}
-		pause = min(2*pause, longest)
-	}
-}
-
 // readConfig sets flags from a file of name=value lines. Flags on the command
 // line win, as they are parsed later.
 func readConfig(path string, required bool) error {
@@ -219,8 +176,9 @@ func run() error {
 	}
 	b := cat.NewBroker(opt)
 	go b.Run(ctx)
+	lk := newLink()
 	wg.Go(func() {
-		connect(ctx, scu.Config{Host: *host, Port: *port, User: user, Password: password, Baud: *baud, Audio: engine != nil}, b, engine)
+		connect(ctx, scu.Config{Host: *host, Port: *port, User: user, Password: password, Baud: *baud, Audio: engine != nil}, b, engine, lk)
 	})
 	if *serial != "" {
 		path := *serial
@@ -255,12 +213,12 @@ func run() error {
 			log.Printf("status page: http://%s/", wl.Addr())
 			wg.Go(func() {
 				web.Serve(ctx, wl, func() map[string]any {
-					s := map[string]any{"host": *host, "cat": b.Info(), "audio_error": audioError}
+					s := map[string]any{"host": *host, "cat": b.Info(), "link": lk.Info(), "audio_error": audioError}
 					if engine != nil {
 						s["audio"] = engine.Status()
 					}
 					return s
-				}, lines, func() { b.Unkey("status page") })
+				}, lines, func() { b.Unkey("status page") }, lk.Now)
 			})
 		}
 	}
